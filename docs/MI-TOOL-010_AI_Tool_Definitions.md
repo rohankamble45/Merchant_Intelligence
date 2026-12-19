@@ -650,23 +650,31 @@ aggregate results and minimal supporting context.
 
 ## 18. Open decisions
 
-1.  Which tools are required for P0 and which are conditional?
-2.  What are the approved definitions for collections and successful
-    transaction count?
-3.  What are the refund and reversal rules?
-4.  What are the expense inclusion and deletion rules?
-5.  What are the date and timezone semantics?
-6.  Which metrics can be compared, and must period lengths match?
-7.  What is the exact operating-surplus formula, or should TOOL-005 be
-    removed from P0?
-8.  Does the dataset contain explicitly recorded cash activity?
-9.  What are the final input and output JSON schemas?
-10. What are the maximum period length, execution timeout and
-    result-size limits?
-11. What is the final error-code vocabulary?
-12. Which model/tool-calling protocol will be supported by the selected
-    Ollama model?
-13. What audit metadata and retention policy are required?
+### Resolved by approved decisions
+
+MI-D001, MI-D002, MI-D005, MI-D006 and MI-D008 approve the P0 analytics
+definitions and tool scope. Implement only `get_period_summary`,
+`get_expense_summary`, `get_expense_breakdown`, and `compare_periods`.
+Use normalized transaction event types `INCOMING`, `REFUND`, and
+`REVERSAL`; count successful incoming events by event timestamp; subtract
+successful, linked adjustments in their own event periods; exclude failed
+and pending records; mark results partial when unknown or unsupported
+records are excluded. Use exact Decimal INR amounts with at most two
+fractional digits, Asia/Kolkata local calendar dates and half-open UTC
+query instants. Expense sums include recorded merchant-entered or
+synthetic fixture rows only. Do not expose operating-surplus or cash
+tools.
+
+### Still open
+
+1.  Exact external tool/API JSON schemas and error mapping remain subject
+    to MI-O006; this document's examples remain illustrative until
+    contract transcription is reviewed.
+2.  Real-source transaction type/status/timezone mapping requires an
+    inspected and approved source under MI-O003.
+3.  Maximum execution time and result-size limits remain to be selected.
+4.  The selected Ollama tool-calling protocol, audit metadata, and
+    retention policy remain subject to their decision-log owners.
 
 Do not enable a tool while its critical business definition or data
 dependency remains unresolved.

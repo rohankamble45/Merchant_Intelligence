@@ -223,49 +223,65 @@ Dataset: `transactions`
                                                       ingested                             
   ----------------------------------------------------------------------------------------------------
 
-### 4.1 Proposed canonical transaction statuses
+### 4.1 Approved canonical transaction statuses (MI-D001)
 
-These values are proposed for internal normalisation. They are not
-asserted to be external provider values.
+These values are approved for internal normalisation by MI-D001. They are
+not asserted to be external provider values; source mapping remains
+source-dependent and requires approval.
 
   -----------------------------------------------------------------------
   Value                   Meaning                 Collection inclusion
   ----------------------- ----------------------- -----------------------
-  `SUCCESS`               Transaction completed   Include only as defined
-                          successfully            by approved collection
-                                                  metric
+  `SUCCESS`               Event completed         Include an `INCOMING`
+                          successfully            payment in gross only
+                                                  once; include a linked
+                                                  `REFUND` or `REVERSAL`
+                                                  adjustment in its event
+                                                  period
 
   `FAILED`                Transaction did not     Exclude from successful
                           complete                collections
 
-  `PENDING`               Transaction outcome is  Exclude from successful
-                          not final               collections unless
-                                                  explicitly approved
+  `PENDING`               Transaction outcome is  Exclude from collections;
+                          not final               count separately for
+                                                  incoming payments
 
-  `REFUNDED`              Transaction has been    Treatment TBD
-                          refunded under the      
-                          approved representation 
+  `REFUNDED`              Lifecycle status from   Do not treat as an
+                          a source                adjustment event; require
+                                                  normalized linked
+                                                  `REFUND` event
 
-  `REVERSED`              Transaction has been    Treatment TBD
-                          reversed under the      
-                          approved representation 
+  `PARTIALLY_REFUNDED`    Lifecycle status from   Require successful,
+                          a source                Exclude status-only row;
+                                                  mark result partial and
+                                                  require normalized linked
+                                                  `REFUND` event(s)
 
-  `UNKNOWN`               Source status could not Must not silently count
-                          be mapped confidently   as successful
+  `REVERSED`              Lifecycle status from   Require successful,
+                          a source                linked `REVERSAL` event
+
+  `UNKNOWN`               Source status could not Exclude and mark the
+                          be mapped confidently   affected result partial
   -----------------------------------------------------------------------
 
-**Decision required:** confirm whether refunds/reversals are separate
-records, status updates, or both, and define their effect on collections
-and transaction counts.
+Analytics use normalized event rows. Source lifecycle-status mapping is
+still source-dependent and must be approved before importing real data.
+An unsupported status representation is excluded and marks the result
+partial; it is never inferred as an adjustment.
 
-### 4.2 Amount sign convention
+### 4.2 Approved amount sign convention (MI-D001)
 
-The canonical sign convention is not yet approved. Before
-implementation, the team must decide whether refunds/reversals are
-represented as negative amounts, separate linked records, or
-status-driven adjustments.
+Amounts are nonnegative magnitudes. `INCOMING`, `REFUND`, and `REVERSAL`
+event types determine how an amount affects collections. Adjustment rows
+must link to their original incoming event. Refund and reversal amounts
+are subtracted once in the adjustment event's reporting period. Never
+encode an adjustment as a negative amount.
 
-Do not mix conventions within one dataset.
+P0 supports INR amounts with no more than two fractional digits. Reject
+excess precision; do not round source or entered money. Sum with Decimal
+without intermediate rounding. Comparison percentages use Decimal and
+ROUND_HALF_UP to two places; a missing or zero comparison baseline has no
+percentage value and includes a reason.
 
 ## 5. Expense category fields
 
@@ -417,12 +433,22 @@ documented in the API/analytics contracts.
   -------------------------------------------------------------------------------------------------------
   Metric name                    Logical type      Definition status            Required caution
   ------------------------------ ----------------- ---------------------------- -------------------------
-  successful_collections         Decimal           Depends on approved          Do not equate
-                                                   transaction inclusion/refund automatically with
-                                                   rules                        accounting revenue
+   gross_collections              Decimal           Sum successful incoming     Do not equate
+                                                    events in the event period   automatically with
+                                                                                 accounting revenue
 
-  successful_transaction_count   Integer           Depends on approved          State which records are
-                                                   transaction status rules     included
+   refund_total                   Decimal           Sum successful linked       Adjustment event date
+                                                    refund events in period      determines period
+
+   reversal_total                 Decimal           Sum successful linked       Adjustment event date
+                                                    reversal events in period    determines period
+
+   net_collections                Decimal           gross - refunds - reversals Recorded event math;
+                                                                                 not settlement
+
+   successful_transaction_count   Integer           Count successful incoming  Count payment once;
+                                                    events by their event date   adjustments do not add
+                                                                                 to this count
 
   recorded_expenses              Decimal           Sum of included              Does not imply all
                                                    merchant-entered/synthetic   business costs are
@@ -431,15 +457,16 @@ documented in the API/analytics contracts.
   expense_category_total         Decimal           Sum of included expenses for Must reconcile with the
                                                    one category and period      included expense total
 
-  collection_change_amount       Decimal           Current-period value minus   Both periods must be
-                                                   comparison-period value      defined
+   collection_change_amount       Decimal           Current net recorded        Both periods and their
+                                                    collections minus prior     dates must be explicit
+                                                    period value
 
   collection_change_percentage   Decimal           Percentage change from a     Undefined for missing or
                                                    valid non-zero baseline      zero baseline
 
-  expense_change_amount          Decimal           Current-period recorded      Must use consistent
-                                                   expenses minus               inclusion rules
-                                                   comparison-period value      
+   expense_change_amount          Decimal           Current-period recorded      Must use consistent
+                                                    expenses minus prior-period   inclusion rules
+                                                    recorded expenses
 
   expense_change_percentage      Decimal           Percentage change from a     Undefined for missing or
                                                    valid non-zero baseline      zero baseline
@@ -600,21 +627,21 @@ values into a valid category or status.
                           dataset fields and source 
                           licence/authorisation     
 
-  DI-002                  Confirm canonical         Collection calculations
-                          transaction statuses and  
-                          source mappings           
+   DI-002                  Canonical status rules    Resolved by MI-D001;
+                           approved; real-source     source mapping remains
+                           mapping remains open      source-dependent
 
-  DI-003                  Approve refund/reversal   Financial correctness
-                          representation and amount 
-                          sign convention           
+   DI-003                  Linked adjustments and    Resolved by MI-D001:
+                           nonnegative amount signs  event-date attribution
+                           approved                  and nonnegative values
 
-  DI-004                  Approve currency and      All money fields
-                          decimal precision policy  
+   DI-004                  P0 INR and two-place      Resolved by MI-D001;
+                           precision approved       other currencies require
+                                                     separate approval
 
-  DI-005                  Approve timezone,         Period analytics
-                          timestamp storage         
-                          convention, and reporting 
-                          boundaries                
+   DI-005                  Asia/Kolkata and half-open Resolved by MI-D002;
+                           reporting boundaries     source timestamp mapping
+                           approved                  remains source-dependent
 
   DI-006                  Approve expense category  Expense entry and
                           IDs and labels            breakdown

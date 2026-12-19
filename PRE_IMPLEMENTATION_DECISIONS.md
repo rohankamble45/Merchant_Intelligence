@@ -222,6 +222,28 @@ Documents affected: PRD-001, SCOPE-002, DICT-005, DATA-004, DB-006, API-013, JSO
 
 **Approval status: APPROVED.** Proposed terminology and exclusion of operating-surplus, actual-profit, and cash-available claims from P0 approved.
 
+## Decision 9 — Analytics event normalization
+
+**Proposed answer — APPROVED by the user on 2026-12-19.**
+
+- The analytics boundary accepts normalized transaction types `INCOMING`, `REFUND`, and `REVERSAL`; mapping external source values happens before analytics and remains source-dependent.
+- Count an `INCOMING` record only when status is `SUCCESS`, once, in its event period. Successful transaction count follows the incoming event date and is unaffected by later adjustments.
+- Count only `SUCCESS` linked `REFUND` and `REVERSAL` events. Deduct each event once in the adjustment's event period. Failed and pending events are excluded. Lifecycle-only statuses (`REFUNDED`, `PARTIALLY_REFUNDED`, `REVERSED`) are not adjustment events; exclude them and mark the affected result partial.
+- Exclude unknown statuses/types and unsupported currencies and mark affected results partial. Return the excluded-record count. No matching records is `no_records`, distinct from a computed zero and from unavailable data.
+- Require valid same-merchant links to successful incoming events. If cumulative successful adjustments exceed the original amount or duplicate source IDs conflict, exclude the affected adjustment group and mark the result partial. Exact replay duplicate source IDs are counted once and flagged partial. Rows without source IDs use their internal record IDs and are counted once.
+- Analytics service input schemas do not contain merchant identity. Pass trusted server-resolved merchant identity as a separate required service argument and apply it in every repository query.
+- Keep monetary sums exact in Decimal. Compare percentage changes with Decimal and `ROUND_HALF_UP` to two places; a zero comparison baseline returns no percentage and an explicit reason.
+
+**Rationale:** Defines a deterministic normalized-event boundary without inventing a real source mapping, prevents duplicate or invalid adjustments from silently inflating results, and keeps tenant identity outside untrusted request input.
+
+**Alternatives:** Calculate directly from source-specific status strings; count unlinked adjustments; accept duplicate source rows; or put merchant ID in analytics request schemas. These choices are ambiguous or weaken correctness/isolation.
+
+**Risks:** Real imports need an approved source-specific mapping and may produce partial results until reconciled. Duplicate source identifiers are treated as data-quality signals.
+
+**Documents affected:** DECISIONS.md, MI-DICT-005, MI-TOOL-010, MI-JSON-012, MI-TEST-018; analytics service and schema modules.
+
+**Approval status: APPROVED.**
+
 ## Approval record
 
 All eight proposals were approved by the user in the conversation:

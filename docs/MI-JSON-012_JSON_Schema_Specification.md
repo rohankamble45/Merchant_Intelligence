@@ -14,6 +14,35 @@ AI Evaluation Specification
 
 ------------------------------------------------------------------------
 
+## Approved P0 wire contract — 2026-12-19
+
+The following approved MI-D010 fields are authoritative for application P0 responses; generated OpenAPI schemas are derived from the backend Pydantic models.
+
+```json
+{
+  "contract_version": "0.1",
+  "request_id": "UUID string",
+  "status": "success | error",
+  "data": "object or null",
+  "error": {
+    "code": "stable error code",
+    "message": "safe user-facing message",
+    "details": [{"field": "field path", "issue": "stable issue code"}],
+    "retryable": false
+  },
+  "meta": {"generated_at": "RFC 3339 timestamp"}
+}
+```
+
+- Successful responses set `error` to null; error responses set `data` to null. `X-Request-ID` matches the body value.
+- Monetary inputs and outputs are decimal strings with exactly two fractional digits; P0 currency is INR. JSON numbers are not authoritative monetary values.
+- Date-only fields use `YYYY-MM-DD`. Period inputs use paired inclusive local dates in Asia/Kolkata; the backend resolves the shared half-open instant boundaries.
+- Transaction states are `SUCCESS`, `FAILED`, `PENDING`, `REFUNDED`, `PARTIALLY_REFUNDED`, `REVERSED`, and `UNKNOWN`; canonical event types are `INCOMING`, `REFUND`, and `REVERSAL` (nullable only when the stored source record has no type).
+- Availability values are `available`, `no_records`, `partial`, and `unavailable`. Provenance distinguishes `payment_transaction`, `merchant_entered`, `synthetic_fixture`, and backend-derived analytics.
+- List data contains `items`, `pagination` (`limit`, `offset`, `total`, `has_more`), and `availability`. Limit defaults to 25 and is capped at 100.
+- Create-expense JSON contains `amount`, `currency`, `category_id`, `expense_date`, and optional `description`; authenticated merchant identity is never part of the request contract. `Idempotency-Key` is a required HTTP header.
+- Assistant request/response schemas and unrestricted SQL fields are excluded from the P0 API.
+
 ## 1. Purpose
 
 This document defines the proposed JSON contracts exchanged between the
@@ -29,6 +58,14 @@ errors; and - contract versioning and compatibility.
 These schemas are proposed MVP contracts. They must be reconciled with
 the final database, business definitions, API specification, and
 approved tool definitions before implementation.
+
+### Approved P0 calculation guidance
+
+MI-D001 and MI-D002 approve transaction adjustment semantics, INR
+precision, reporting timezone, and period boundaries. MI-D010 freezes the
+application P0 API fields described in the Approved P0 wire contract
+section. AI-tool JSON fields remain governed by their separate
+tool-definition and evaluation decisions.
 
 ## 2. Contract principles
 
@@ -604,8 +641,8 @@ server assigns the expense ID, creation timestamp, and provenance.
 }
 ```
 
-The final contract must define idempotency, duplicate submission
-behaviour, and edit/delete support.
+MI-D010 defines P0 idempotency and duplicate-submission behaviour.
+Expense edit/delete behaviour remains deferred from the P0 API.
 
 ## 10. AI assistant contracts
 
