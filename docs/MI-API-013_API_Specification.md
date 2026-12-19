@@ -14,6 +14,18 @@ AI Evaluation Specification, JSON Schema Specification
 
 ------------------------------------------------------------------------
 
+## Approved P0 implementation contract — 2026-12-19
+
+This section records the approved MI-D010 choices and governs the P0 routes implemented in code. Where the draft below differs, this approved contract controls; future contract changes require explicit review.
+
+- Common JSON envelope: `contract_version` (`0.1`), `request_id`, `status` (`success` or `error`), nullable `data`/`error`, and `meta.generated_at`. Errors contain `code`, `message`, `details` (`field` and `issue`), and `retryable`. `X-Request-ID` matches the body request ID.
+- Authentication: public `POST /api/v1/demo/session` uses a requested persisted merchant only as demo selection. The backend resolves that merchant and issues a 30-minute HMAC-signed HttpOnly, SameSite=Lax cookie. No client-supplied merchant identifier authorizes later requests. `MI_SESSION_SIGNING_SECRET` must be configured (32 bytes minimum); `MI_ALLOWED_ORIGINS` configures browser origins; hosted deployments require Secure cookies. Writes require `X-CSRF-Token`.
+- Error statuses: 422 validation, 401 unauthenticated, 404 missing/cross-merchant, 409 idempotency conflict, 503 database dependency unavailable, and 500 unexpected failure. Internal exception details are not returned.
+- List pagination: `limit=25`, `offset=0`, `limit<=100`; return `total` and `has_more`. Sort fields/directions are allowlisted and order ties by record UUID.
+- Money is represented as decimal strings in INR. Period dates are inclusive Asia/Kolkata local calendar dates converted by the shared backend resolver to a half-open UTC instant range. Expense dates are `YYYY-MM-DD` local dates. Responses preserve row provenance and expose data availability.
+- P0 route set: health, demo session, me, dashboard summary, transactions list/detail, expenses list/create/categories, expense breakdown and compare. Transaction detail exposes persisted fields only. Expense creation is manual merchant-entered data with category UUID, positive two-decimal amount, optional description, expense date, and required merchant-scoped `Idempotency-Key` (1–100 characters). Identical replay returns the created resource; changed payload under the same key returns 409.
+- The assistant endpoint remains deferred. P0 must not claim actual profit, operating surplus, or cash available.
+
 ## 1. Purpose
 
 This document defines the proposed backend HTTP API for the Merchant

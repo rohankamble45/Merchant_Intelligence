@@ -368,14 +368,14 @@ Do not report skipped or blocked tests as passed.
 
 ## 20. Open decisions
 
-The team must confirm: - Actual test framework and repository
-commands. - Supported browsers and viewport matrix. - Approved
-transaction statuses and refund/reversal rules. - Currency precision and
-rounding rules. - Reporting timezone and period boundaries. -
-Authentication test strategy. - Ollama model/version and hardware for
-repeatable AI tests. - Performance targets and demo environment. -
-Whether any conditional endpoints/features are included in the final
-MVP.
+The following remain to be confirmed: actual test framework commands
+(the repository currently uses pytest), supported browsers and viewport
+matrix, authentication test strategy, Ollama model/version and hardware,
+performance targets, and demo environment. Transaction event semantics,
+P0 INR precision, Asia/Kolkata periods, and the P0 analytics metric
+catalogue are approved in MI-D001, MI-D002, and MI-D006. Real-source
+status, type, and timestamp mappings remain open until a source is
+inspected and approved.
 
 ## 21. Definition of done
 
