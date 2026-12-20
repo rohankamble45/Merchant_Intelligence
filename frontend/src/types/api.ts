@@ -158,6 +158,13 @@ export interface TransactionList {
   availability: Availability;
 }
 
+export interface ImportSummary {
+  accepted: number;
+  rejected: number;
+  duplicates: number;
+  rejected_rows: { row: number; reason: string }[];
+}
+
 export interface Expense {
   expense_id: string;
   amount: string;

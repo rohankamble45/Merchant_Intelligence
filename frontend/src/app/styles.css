@@ -7,19 +7,21 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #1d2939;
-  background: #f5f7fa;
+  color: #172b4d;
+  background: #f5fbfe;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   font-optical-sizing: auto;
   font-weight: 400;
-  --ink: #1d2939;
+  --ink: #172b4d;
   --muted: #667085;
-  --border: #e4e7ec;
+  --border: #dbeaf2;
   --surface: #fff;
-  --accent: #126b52;
-  --accent-soft: #e9f5f0;
-  --navy: #142c3b;
+  --paytm-dark: #042e6f;
+  --paytm-cyan: #00baf2;
+  --accent: var(--paytm-cyan);
+  --accent-soft: #e5f8ff;
+  --navy: var(--paytm-dark);
 }
 
 * {
@@ -85,7 +87,7 @@ p {
   place-items: center;
   border-radius: 12px;
   color: #fff;
-  background: #168364;
+  background: var(--paytm-cyan);
   font-size: 13px;
   font-weight: 800;
 }
@@ -114,7 +116,7 @@ p {
 }
 .nav-link.active {
   color: white;
-  background: #244555;
+  background: #164783;
   font-weight: 650;
 }
 .nav-link-disabled {
@@ -157,8 +159,8 @@ p {
   height: 38px;
   place-items: center;
   border-radius: 50%;
-  color: #126b52;
-  background: #e4f2ec;
+  color: var(--paytm-dark);
+  background: #e5f8ff;
   font-weight: 750;
 }
 .identity-copy {
@@ -279,7 +281,7 @@ p {
   background: var(--accent);
 }
 .button-primary:hover {
-  background: #0c5944;
+  background: #0097c9;
 }
 .button-secondary {
   border-color: #cfd8d4;

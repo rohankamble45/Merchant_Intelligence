@@ -1,9 +1,11 @@
 # ruff: noqa: B008
 
+import zipfile
 from datetime import UTC, date, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response, UploadFile
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -68,6 +70,7 @@ from app.schemas.routes import (
     TransactionListData,
     TransactionListQuery,
 )
+from app.services.statement_import import MAX_BYTES, parse_statement
 
 router = APIRouter(prefix="/api/v1")
 
@@ -253,6 +256,71 @@ def transactions(
         ),
         request.state.request_id,
     )
+
+
+@router.post("/transactions/import", tags=["transactions"])
+async def import_transactions(
+    request: Request,
+    file: UploadFile,
+    session: Session = Depends(get_session),
+    merchant: Merchant = Depends(get_current_merchant),
+    merchant_session: MerchantSession = Depends(get_merchant_session),
+) -> ApiEnvelope[dict[str, object]]:
+    require_csrf(request, merchant_session)
+    if not file.filename or not file.filename.lower().endswith(".xlsx"):
+        raise ApiProblem(
+            422, "VALIDATION_ERROR", "Upload an .xlsx Excel workbook.", "file", "invalid_type"
+        )
+    content = await file.read(MAX_BYTES + 1)
+    if len(content) > MAX_BYTES:
+        raise ApiProblem(422, "VALIDATION_ERROR", "File exceeds 10 MB.", "file", "too_large")
+    try:
+        rows = parse_statement(content)
+    except (ValueError, zipfile.BadZipFile, KeyError) as exc:
+        raise ApiProblem(422, "VALIDATION_ERROR", str(exc), "file", "invalid_workbook") from exc
+    accepted = rejected = duplicates = 0
+    for row in rows:
+        if row.get("error"):
+            rejected += 1
+            continue
+        exists = session.scalar(
+            select(Transaction).where(
+                Transaction.merchant_id == merchant.id,
+                Transaction.source_transaction_id == row["id"],
+            )
+        )
+        if exists:
+            duplicates += 1
+            continue
+        if row["direction"] == "debit":
+            rejected += 1
+            continue
+        session.add(Transaction(
+            merchant_id=merchant.id,
+            source_transaction_id=row["id"],
+            occurred_at=row["occurred_at"],
+            amount=row["amount"],
+            currency_code="INR",
+            status=row["status"],
+            transaction_type="INCOMING",
+            payment_method=row["method"],
+            source_type="authorised_import",
+            source_record_reference=f"xlsx:{file.filename}:row:{row['row']}",
+        ))
+        accepted += 1
+    session.commit()
+    return success_envelope({
+        "accepted": accepted,
+        "rejected": rejected,
+        "duplicates": duplicates,
+        "rejected_rows": [
+            {
+                "row": row["row"],
+                "reason": row.get("error", "Debit rows are not imported as collections."),
+            }
+            for row in rows if row.get("error") or row["direction"] == "debit"
+        ],
+    }, request.state.request_id)
 
 
 @router.get(

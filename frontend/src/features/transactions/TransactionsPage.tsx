@@ -47,9 +47,10 @@ function displayType(type: Transaction["transaction_type"]): string {
 
 interface TransactionsPageProps {
   timezone: string;
+  csrfToken: string;
 }
 
-export function TransactionsPage({ timezone }: TransactionsPageProps) {
+export function TransactionsPage({ timezone, csrfToken }: TransactionsPageProps) {
   const [query, setQuery] = useState<Query>({ filters: {}, status: "" });
   const [draftStatus, setDraftStatus] = useState<TransactionStatus | "">("");
   const [items, setItems] = useState<Transaction[]>([]);
@@ -61,6 +62,23 @@ export function TransactionsPage({ timezone }: TransactionsPageProps) {
   const [detail, setDetail] = useState<Transaction | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  const importFile = async (file?: File) => {
+    if (!file) return;
+    setImporting(true);
+    setImportMessage(null);
+    try {
+      const summary = await merchantDataApi.importTransactions(file, csrfToken);
+      setImportMessage(`Imported ${summary.accepted}; skipped ${summary.duplicates} duplicates and rejected ${summary.rejected}.`);
+      await loadPage(query.filters, query.status, 0, false);
+    } catch (cause) {
+      setImportMessage(cause instanceof Error ? cause.message : "The workbook could not be imported.");
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const loadPage = useCallback(
     async (
@@ -150,6 +168,18 @@ export function TransactionsPage({ timezone }: TransactionsPageProps) {
           <span aria-hidden="true" /> Observed records
         </span>
       </div>
+
+      <section className="import-panel" aria-label="Import Excel statement">
+        <div>
+          <h2>Import a UPI or bank statement</h2>
+          <p>Upload .xlsx files with Date, Transaction ID or UTR, Amount, and Direction columns. Credits are imported; debits are reported as rejected.</p>
+        </div>
+        <label className="button button-secondary">
+          {importing ? "Importing…" : "Choose Excel file"}
+          <input accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={importing} onChange={(event) => { void importFile(event.target.files?.[0]); event.target.value = ""; }} style={{ display: "none" }} type="file" />
+        </label>
+        {importMessage && <p role="status">{importMessage}</p>}
+      </section>
 
       <DateRangeFilter
         onApply={applyFilters}
