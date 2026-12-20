@@ -3,6 +3,7 @@ import type {
   CreateExpenseInput,
   Expense,
   ExpenseCategories,
+  ImportSummary,
   ExpenseList,
   Transaction,
   TransactionList,
@@ -35,6 +36,15 @@ function listParams(
 }
 
 export const merchantDataApi = {
+  importTransactions(file: File, csrfToken: string): Promise<ImportSummary> {
+    const body = new FormData();
+    body.append("file", file);
+    return apiRequest("/api/v1/transactions/import", {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrfToken },
+      body,
+    });
+  },
   listTransactions(
     filters: ListFilters,
     status: TransactionStatus | "",

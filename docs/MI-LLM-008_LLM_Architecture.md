@@ -40,10 +40,15 @@ layer, database query engine or source of business truth.
 **Proposed MVP approach:** run an Ollama-hosted model locally and call
 it from the backend application through a controlled model adapter.
 
-This is a proposed implementation direction based on the team's stated
-plan to use locally installed Ollama. The exact model, Ollama version,
-hardware requirements and model configuration have not yet been
-selected.
+The local environment was inspected on 2026-12-20. Ollama service reports
+version `0.40.22`; installed model `deepseek-coder:6.7b` has a reported
+size of 3,827,834,503 bytes. A `/api/version` call took 56 ms. A cold
+constrained-JSON `/api/generate` probe completed in 28.6 seconds, including
+9.3 seconds model load and 16.2 seconds generation. The model returned
+valid schema-constrained JSON for one unsupported-forecast question. This
+does not establish native tool-calling support or reliable general assistant
+quality. The Ollama CLI was not found on PATH, though the service endpoint
+was available. Hardware details could not be queried in this environment.
 
 ### 2.1 Core design rule
 
@@ -433,6 +438,11 @@ competitor UPI app, inventory system or other external data source
 unless a separately authorised integration exists.
 
 ## 14. Local Ollama integration
+
+Initial adapter configuration uses backend-only `MI_OLLAMA_HOST`,
+`MI_OLLAMA_MODEL`, and `MI_OLLAMA_TIMEOUT_SECONDS`. The adapter currently
+implements bounded text generation and validates a structured response;
+analytics tool execution is not implemented in this milestone.
 
 ### 14.1 Adapter boundary
 

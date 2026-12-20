@@ -110,7 +110,7 @@ export default function App() {
         />
       )}
       {state === "ready" && activeSection === "transactions" && (
-        <TransactionsPage timezone={merchant?.timezone ?? "Asia/Kolkata"} />
+        <TransactionsPage timezone={merchant?.timezone ?? "Asia/Kolkata"} csrfToken={csrfToken} />
       )}
       {state === "ready" && activeSection === "expenses" && (
         <ExpensesPage

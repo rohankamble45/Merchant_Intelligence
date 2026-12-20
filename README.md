@@ -48,6 +48,64 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://USER:PASSWORD@localhost:5432/merc
 python -m pytest backend\tests
 ```
 
+## Demo login and synthetic data
+
+The MVP uses a controlled demo session, not a username/password login. There
+are no merchant passwords or real Paytm credentials. The merchant UUID is the
+demo selection value; the backend validates it and sets an HttpOnly session
+cookie.
+
+The seeded demo merchants are:
+
+| Merchant | Demo merchant ID |
+| --- | --- |
+| Synthetic Chai Corner | `00000000-0000-4000-8000-000000000001` |
+| Synthetic Book Stall | `00000000-0000-4000-8000-000000000002` |
+
+After configuring `DATABASE_URL`, migrate and seed the development database:
+
+```powershell
+alembic -c backend\alembic.ini upgrade head
+python scripts\seed_database.py
+```
+
+The seed contains fictional INR payment records from 1–19 December 2026,
+including successful, failed, pending, refund, and reversal events, plus
+merchant-entered-looking synthetic expenses across rent, supplies, utilities,
+and other categories. All records are labelled `synthetic_fixture`.
+
+The main endpoints are:
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/demo/session` | Select a demo merchant and create a session |
+| GET | `/api/v1/me` | Read the authenticated merchant |
+| GET | `/api/v1/dashboard/summary` | Dashboard collections and recorded expenses |
+| GET | `/api/v1/transactions` | List transaction records |
+| GET | `/api/v1/transactions/{transaction_id}` | View one transaction |
+| GET | `/api/v1/expenses` | List recorded expenses |
+| POST | `/api/v1/expenses` | Add a merchant-entered expense |
+| GET | `/api/v1/expenses/categories` | List expense categories |
+| GET | `/api/v1/analytics/expense-breakdown` | Expense totals by category |
+| GET | `/api/v1/analytics/compare` | Compare reporting periods |
+
+Example login from PowerShell:
+
+```powershell
+$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$body = '{"merchant_id":"00000000-0000-4000-8000-000000000001"}'
+Invoke-WebRequest -UseBasicParsing -WebSession $session `
+  -Uri http://127.0.0.1:8000/api/v1/demo/session `
+  -Method Post -ContentType 'application/json' -Body $body
+Invoke-WebRequest -UseBasicParsing -WebSession $session `
+  -Uri http://127.0.0.1:8000/api/v1/me
+```
+
+In the browser, set `VITE_DEMO_MERCHANT_ID` in `frontend/.env`, start the
+frontend, and open the app. The UI automatically calls the demo-session
+endpoint, then loads Overview, Transactions, Expenses, and Insights. The AI
+assistant is not part of the current MVP and remains deferred.
+
 ## Database
 
 The database uses PostgreSQL. Configure DATABASE_URL with a local development database before running migrations or the seed command. Database integration tests require TEST_DATABASE_URL to point to a dedicated local database whose name contains test. Never point these commands at production or a shared environment.
