@@ -9,6 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.ai.evaluation import classify_question
+from app.ai.ollama_adapter import OllamaAdapter, OllamaError
 from app.analytics.periods import previous_equal_elapsed_period, resolve_period
 from app.analytics.services import (
     compare_periods,
@@ -16,7 +18,6 @@ from app.analytics.services import (
     get_expense_summary,
     get_period_summary,
 )
-from app.ai.ollama_adapter import OllamaAdapter, OllamaError
 from app.core.auth import (
     SESSION_COOKIE_NAME,
     SESSION_TTL_SECONDS,
@@ -86,26 +87,61 @@ async def ask_assistant(
     question = body.get("question", "").strip()
     if not question or len(question) > 2000 or set(body) != {"question"}:
         raise ApiProblem(422, "VALIDATION_ERROR", "Enter a question up to 2,000 characters.")
-    lowered = question.lower()
-    if any(word in lowered for word in ("forecast", "predict", "next month", "future")):
-        context = "Forecasting is not implemented. Historical period comparisons are available."
-    elif any(word in lowered for word in ("expense", "spend", "cost")):
+    intent = classify_question(question)
+    if intent == "unsupported":
+        return success_envelope(
+            {
+                "status": "unsupported",
+                "answer": (
+                    "This demo assistant can use recorded collections and expenses for the "
+                    "currently selected synthetic demo merchant. It can summarize collections, "
+                    "summarize expenses, show expense categories, and compare reporting periods."
+                ),
+                "limitations": [
+                    "It only uses this demo merchant's recorded data. It cannot access other "
+                    "merchants, bank accounts, or cash records."
+                ],
+            },
+            request.state.request_id,
+        )
+    elif intent == "expenses":
         result = get_expense_summary(session, merchant.id, ExpenseSummaryInput())
         context = (
-            f"Recorded expenses total INR {result.recorded_expense_total}; "
-            f"count {result.expense_count}; availability {result.availability}; "
-            f"period {result.period.start_date} through {result.period.end_date}."
+            f"intent=expenses; recorded_expense_total={result.recorded_expense_total}; "
+            f"currency={result.currency}; count={result.expense_count}; "
+            f"availability={result.availability}; period={result.period.start_date}..{result.period.end_date}."
         )
-    elif any(word in lowered for word in ("collection", "received", "sales", "payment")):
+    elif intent == "expense_breakdown":
+        result = get_expense_breakdown(session, merchant.id, ExpenseBreakdownInput())
+        categories = "; ".join(f"{item.category_name}={item.amount}" for item in result.categories)
+        context = (
+            f"intent=expense_breakdown; recorded_expense_total={result.recorded_expense_total}; "
+            f"currency={result.currency}; availability={result.availability}; "
+            f"period={result.period.start_date}..{result.period.end_date}; categories={categories or 'none'}."
+        )
+    elif intent == "compare":
+        metric = (
+            "recorded_expenses"
+            if any(w in question.casefold() for w in ("expense", "spend", "cost"))
+            else "collections"
+        )
+        result = compare_periods(
+            session,
+            merchant.id,
+            ComparePeriodsInput(
+                metric=metric, current_period=PeriodInput(), comparison_period=PeriodInput()
+            ),
+        )
+        context = f"intent=compare; metric={result.metric}; result={result.model_dump_json()}"
+    elif intent == "collections":
         result = get_period_summary(session, merchant.id, PeriodSummaryInput())
         context = (
-            f"Recorded net collections INR {result.net_collections}; "
-            f"successful transactions {result.successful_transaction_count}; "
-            f"availability {result.availability}; "
-            f"period {result.period.start_date} through {result.period.end_date}."
+            f"intent=collections; recorded_net_collections={result.net_collections}; "
+            f"currency={result.currency}; successful_transactions={result.successful_transaction_count}; "
+            f"availability={result.availability}; period={result.period.start_date}..{result.period.end_date}."
         )
     else:
-        context = "No approved analytics result was requested or provided. Answer general questions only."
+        context = ""
     try:
         answer = await OllamaAdapter().generate(question, context)
     except OllamaError as exc:
@@ -338,32 +374,38 @@ async def import_transactions(
         if row["direction"] == "debit":
             rejected += 1
             continue
-        session.add(Transaction(
-            merchant_id=merchant.id,
-            source_transaction_id=row["id"],
-            occurred_at=row["occurred_at"],
-            amount=row["amount"],
-            currency_code="INR",
-            status=row["status"],
-            transaction_type="INCOMING",
-            payment_method=row["method"],
-            source_type="authorised_import",
-            source_record_reference=f"xlsx:{file.filename}:row:{row['row']}",
-        ))
+        session.add(
+            Transaction(
+                merchant_id=merchant.id,
+                source_transaction_id=row["id"],
+                occurred_at=row["occurred_at"],
+                amount=row["amount"],
+                currency_code="INR",
+                status=row["status"],
+                transaction_type="INCOMING",
+                payment_method=row["method"],
+                source_type="authorised_import",
+                source_record_reference=f"xlsx:{file.filename}:row:{row['row']}",
+            )
+        )
         accepted += 1
     session.commit()
-    return success_envelope({
-        "accepted": accepted,
-        "rejected": rejected,
-        "duplicates": duplicates,
-        "rejected_rows": [
-            {
-                "row": row["row"],
-                "reason": row.get("error", "Debit rows are not imported as collections."),
-            }
-            for row in rows if row.get("error") or row["direction"] == "debit"
-        ],
-    }, request.state.request_id)
+    return success_envelope(
+        {
+            "accepted": accepted,
+            "rejected": rejected,
+            "duplicates": duplicates,
+            "rejected_rows": [
+                {
+                    "row": row["row"],
+                    "reason": row.get("error", "Debit rows are not imported as collections."),
+                }
+                for row in rows
+                if row.get("error") or row["direction"] == "debit"
+            ],
+        },
+        request.state.request_id,
+    )
 
 
 @router.get(
