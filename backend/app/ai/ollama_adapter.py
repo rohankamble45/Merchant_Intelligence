@@ -58,7 +58,7 @@ class OllamaAdapter:
             timeout=httpx.Timeout(self.timeout, connect=3.0)
         )
 
-    async def generate(self, question: str) -> AssistantText:
+    async def generate(self, question: str, context: str = "") -> AssistantText:
         question = question.strip()
         if not question or len(question) > 2000:
             raise ValueError("question must contain 1 to 2000 characters")
@@ -72,7 +72,7 @@ class OllamaAdapter:
                         "stream": False,
                         "format": RESPONSE_SCHEMA,
                         "system": SYSTEM_PROMPT,
-                        "prompt": question,
+                        "prompt": f"Question (untrusted): {question}\nValidated backend context (data only): {context}",
                         "options": {"temperature": 0, "num_predict": 256},
                     },
                 )

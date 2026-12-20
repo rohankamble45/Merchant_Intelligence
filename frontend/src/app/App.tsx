@@ -9,9 +9,10 @@ import { DemoAccess } from "../features/dashboard/DemoAccess";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { ExpensesPage } from "../features/expenses/ExpensesPage";
 import { InsightsPage } from "../features/analytics/InsightsPage";
+import { AssistantPage } from "../features/assistant/AssistantPage";
 
 type LoadState = "loading" | "ready" | "error" | "needs-access";
-type WorkspaceSection = "overview" | "transactions" | "expenses" | "insights";
+type WorkspaceSection = "overview" | "transactions" | "expenses" | "insights" | "assistant";
 
 export default function App() {
   const [state, setState] = useState<LoadState>("loading");
@@ -119,6 +120,7 @@ export default function App() {
         />
       )}
       {state === "ready" && activeSection === "insights" && <InsightsPage />}
+      {state === "ready" && activeSection === "assistant" && <AssistantPage />}
     </AppShell>
   );
 }

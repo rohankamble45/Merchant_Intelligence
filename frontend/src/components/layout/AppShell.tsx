@@ -4,9 +4,9 @@ import type { Merchant } from "../../types/api";
 interface AppShellProps {
   merchant: Merchant | null;
   children: ReactNode;
-  activeSection: "overview" | "transactions" | "expenses" | "insights";
+  activeSection: "overview" | "transactions" | "expenses" | "insights" | "assistant";
   onNavigate: (
-    section: "overview" | "transactions" | "expenses" | "insights",
+    section: "overview" | "transactions" | "expenses" | "insights" | "assistant",
   ) => void;
 }
 
@@ -65,6 +65,14 @@ export function AppShell({
             type="button"
           >
             Insights
+          </button>
+          <button
+            aria-current={activeSection === "assistant" ? "page" : undefined}
+            className={`nav-link ${activeSection === "assistant" ? "active" : ""}`}
+            onClick={() => onNavigate("assistant")}
+            type="button"
+          >
+            Ask AI
           </button>
         </nav>
         <div className="sidebar-footnote">

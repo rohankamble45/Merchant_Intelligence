@@ -16,6 +16,7 @@ from app.analytics.services import (
     get_expense_summary,
     get_period_summary,
 )
+from app.ai.ollama_adapter import OllamaAdapter, OllamaError
 from app.core.auth import (
     SESSION_COOKIE_NAME,
     SESSION_TTL_SECONDS,
@@ -73,6 +74,48 @@ from app.schemas.routes import (
 from app.services.statement_import import MAX_BYTES, parse_statement
 
 router = APIRouter(prefix="/api/v1")
+
+
+@router.post("/assistant/ask", tags=["assistant"])
+async def ask_assistant(
+    body: dict[str, str],
+    request: Request,
+    session: Session = Depends(get_session),
+    merchant: Merchant = Depends(get_current_merchant),
+) -> ApiEnvelope[dict[str, object]]:
+    question = body.get("question", "").strip()
+    if not question or len(question) > 2000 or set(body) != {"question"}:
+        raise ApiProblem(422, "VALIDATION_ERROR", "Enter a question up to 2,000 characters.")
+    lowered = question.lower()
+    if any(word in lowered for word in ("forecast", "predict", "next month", "future")):
+        context = "Forecasting is not implemented. Historical period comparisons are available."
+    elif any(word in lowered for word in ("expense", "spend", "cost")):
+        result = get_expense_summary(session, merchant.id, ExpenseSummaryInput())
+        context = (
+            f"Recorded expenses total INR {result.recorded_expense_total}; "
+            f"count {result.expense_count}; availability {result.availability}; "
+            f"period {result.period.start_date} through {result.period.end_date}."
+        )
+    elif any(word in lowered for word in ("collection", "received", "sales", "payment")):
+        result = get_period_summary(session, merchant.id, PeriodSummaryInput())
+        context = (
+            f"Recorded net collections INR {result.net_collections}; "
+            f"successful transactions {result.successful_transaction_count}; "
+            f"availability {result.availability}; "
+            f"period {result.period.start_date} through {result.period.end_date}."
+        )
+    else:
+        context = "No approved analytics result was requested or provided. Answer general questions only."
+    try:
+        answer = await OllamaAdapter().generate(question, context)
+    except OllamaError as exc:
+        raise ApiProblem(
+            503,
+            "DEPENDENCY_UNAVAILABLE",
+            "The local assistant is unavailable right now. Please try again.",
+            retryable=exc.code in {"timeout", "unavailable"},
+        ) from exc
+    return success_envelope(answer.model_dump(), request.state.request_id)
 
 
 def _merchant_data(merchant: Merchant) -> MerchantData:
