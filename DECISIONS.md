@@ -25,9 +25,18 @@ These items were not resolved by approval of MI-D001–MI-D008 and must be assig
 | MI-O002 | Select database local/demo hosting and whether Docker Compose is used | TBD | TBD | Milestone 0 |
 | MI-O003 | Inspect any actual transaction source and approve its field/status/adjustment mapping; synthetic fixtures do not settle source semantics | Data owner TBD | TBD | Milestone 1 real-data path |
 | MI-O004 | Approve expense category taxonomy, including whether Other is present | Product owner TBD | TBD | Milestone 1/2 |
-| MI-O007 | Select exact Ollama version/model, target hardware, timeout/context limits, fallback and measurable quality/latency release gates | AI owner TBD | TBD | Milestone 8 |
+| MI-O007 | Select exact Ollama model for reliable merchant Q&A, target hardware, timeout/context limits, fallback and measurable quality/latency release gates | AI owner TBD | TBD | Milestone 8/9 |
 | MI-O008 | Decide conversation persistence and retention (default plan: no persistence in P0) | Product/privacy owner TBD | TBD | Milestone 8/9 |
 | MI-O009 | Set evaluation set owner, human review owner, pass thresholds and privacy/log retention policy | QA/privacy owner TBD | TBD | Milestone 8/9 |
+
+### MI-D011 — Initial local Ollama connectivity and assistant boundary (implemented; evaluation pending)
+
+- Verified on 2026-12-20: local Ollama HTTP service at `http://127.0.0.1:11434`, version `0.40.22`; installed `deepseek-coder:6.7b` (3,827,834,503 reported bytes). A constrained JSON generation probe succeeded once. Cold request was 28.6 seconds, including about 9.3 seconds load and 16.2 seconds generation. Hardware inventory was unavailable due to Windows access denial; native tool calling was not verified.
+- Backend adapter configuration uses `MI_OLLAMA_HOST`, `MI_OLLAMA_MODEL`, and `MI_OLLAMA_TIMEOUT_SECONDS`. Ollama is called by backend code only. Output is constrained and validated; timeout, unavailable, model, and invalid-output failures are translated safely. Logs omit prompt and output text.
+- Initial application flow adds authenticated `POST /api/v1/assistant/ask`. Backend uses trusted merchant context for recorded collection/expense summaries, then gives aggregate context and question to Ollama for a bounded response. No SQL or model-invoked tool execution is exposed.
+- Browser UI provides text Q&A, SpeechRecognition dictation where supported, and SpeechSynthesis playback. Audio stays browser-local; recognized text is sent to the backend.
+- This does not select the installed coding model as a quality-approved assistant model. Current route intent handling is keyword-based, only covers summary questions, and has no tool registry, category/comparison dispatch, custom periods, or chat persistence. Keep MI-O007 open pending repeated quality, hardware, and latency evaluation; MI-O009 remains open for evaluation ownership and thresholds.
+- Adapter unit evidence: 6 tests passed; focused Ruff check and `git diff --check` passed. No frontend build or end-to-end Q&A check was run.
 
 ## Temporary assumptions
 

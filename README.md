@@ -1,6 +1,6 @@
 # Paytm Merchant Intelligence
 
-Merchant Intelligence MVP prototype. The backend provides authenticated demo sessions, tenant-scoped REST endpoints and deterministic recorded-collections/expense analytics. The React frontend implements the responsive overview dashboard, transaction browsing/details, and merchant-entered expense management. The assistant remains deferred.
+Merchant Intelligence MVP prototype. The backend provides authenticated demo sessions, tenant-scoped REST endpoints, deterministic recorded-collections/expense analytics, and an initial local Ollama Q&A adapter. The React frontend includes the responsive overview dashboard, transaction browsing/details, merchant-entered expense management, and an Ask AI page with optional browser voice input/output.
 
 ## Prerequisites
 
@@ -88,6 +88,7 @@ The main endpoints are:
 | GET | `/api/v1/expenses/categories` | List expense categories |
 | GET | `/api/v1/analytics/expense-breakdown` | Expense totals by category |
 | GET | `/api/v1/analytics/compare` | Compare reporting periods |
+| POST | `/api/v1/assistant/ask` | Ask a bounded question using the authenticated merchant’s recorded collection or expense summary |
 
 Example login from PowerShell:
 
@@ -103,8 +104,12 @@ Invoke-WebRequest -UseBasicParsing -WebSession $session `
 
 In the browser, set `VITE_DEMO_MERCHANT_ID` in `frontend/.env`, start the
 frontend, and open the app. The UI automatically calls the demo-session
-endpoint, then loads Overview, Transactions, Expenses, and Insights. The AI
-assistant is not part of the current MVP and remains deferred.
+endpoint, then loads Overview, Transactions, Expenses, and Insights. Ask AI
+is available in navigation when the configured local Ollama service is
+running. Voice input/output use browser speech APIs and depend on browser
+support. The initial assistant supports collection/expense summary questions;
+intent routing is keyword-based and does not yet dispatch the full analytics
+tool catalogue.
 
 ## Database
 

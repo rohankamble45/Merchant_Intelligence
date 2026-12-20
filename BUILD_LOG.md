@@ -1,6 +1,6 @@
 # Build Log
 
-**Purpose:** Evidence of repository changes and checks actually executed. No financial features or Ollama integration have been implemented.
+**Purpose:** Evidence of repository changes and checks actually executed.
 
 ## 2026-12-19 — Milestone 0: Repository foundation
 
@@ -93,3 +93,13 @@
 - **Commands:** From `frontend`: `npm.cmd run format:check -- --write`; `npm.cmd run format:check`; `npm.cmd run lint`; `npm.cmd test -- --reporter=dot`; `npm.cmd run build`.
 - **Results:** Prettier passed; ESLint passed; Vitest **20 passed across 3 files**; TypeScript and Vite production build passed (33 modules transformed). Tests cover calendar boundaries, API query parameters, negative change, zero comparison baseline, no records versus available zero, unavailable metrics, and API failure.
 - **Failures/corrections:** Initial test attempts found assertion issues (text-node matching and a query assertion that included the breakdown request); corrected tests now pass. Initial sandbox execution hit EPERM on generated Vite files; checks were rerun with approved write access. No application backend contract was modified.
+
+## 2026-12-20 — Milestone 8: Local Ollama adapter and initial assistant journey
+
+- **Scope:** Inspected local Ollama and implemented a backend-only adapter using the verified `/api/generate` interface and constrained JSON output. Added protected `POST /api/v1/assistant/ask`; current orchestration selects recorded expense or collection summaries in backend code and supplies those validated aggregates to Ollama for explanation. Added Ask AI navigation, typed Q&A, browser speech recognition input, and browser speech synthesis playback. Voice audio remains in the browser; only recognized text is sent to the backend.
+- **Local runtime evidence:** Ollama service available at `127.0.0.1:11434`; version `0.40.22`; installed `deepseek-coder:6.7b` (3,827,834,503 reported bytes). Version request latency 56 ms. Cold constrained-JSON probe latency 28,615 ms, including 9,300 ms model load and 16,159 ms generation. One unsupported-forecast prompt returned valid schema-constrained JSON. CLI was not found on PATH. Windows hardware inventory queries were denied, so RAM/GPU and memory requirements are not verified. Native tool calling was not tested or relied upon.
+- **Configuration:** `.env.example` documents backend-only `MI_OLLAMA_HOST`, `MI_OLLAMA_MODEL`, and `MI_OLLAMA_TIMEOUT_SECONDS`. Adapter applies connect and overall timeouts, input/output bounds, Pydantic response validation, safe failure classes, and structured logging without question text or model output.
+- **Changed files:** `backend/app/ai/__init__.py`; `backend/app/ai/ollama_adapter.py`; `backend/app/api/routes.py`; `backend/tests/test_ollama_adapter.py`; `backend/pyproject.toml`; `.env.example`; `docs/MI-LLM-008_LLM_Architecture.md`; `frontend/src/features/assistant/AssistantPage.tsx`; `frontend/src/components/layout/AppShell.tsx`; `frontend/src/app/App.tsx`.
+- **Checks actually run:** Direct Ollama connectivity/capability probe completed as above. `backend\.venv\Scripts\python.exe -m pytest -p no:cacheprovider tests\test_ollama_adapter.py -q` passed (6 tests). `backend\.venv\Scripts\python.exe -m ruff check --no-cache app\ai\ollama_adapter.py app\api\routes.py tests\test_ollama_adapter.py` passed after corrections. `git diff --check` passed. No frontend build or end-to-end assistant run was performed.
+- **Limitations:** This is an initial Q&A path, not full tool-calling orchestration. Intent selection is keyword-based and covers collection and expense summaries only; arbitrary periods, category breakdowns, comparisons, voice language selection, and persisted conversation history are not implemented. Model response correctness has only one live probe. Tool-call reliability and resource use were not measured.
+- **Follow-up:** Replace keyword routing with strict intent/tool schemas and approved allowlisted backend dispatch; test the assistant end to end against synthetic analytics outputs; benchmark warm/cold latency and hardware use; review model quality for supported merchant questions before treating it as a suitable assistant model.

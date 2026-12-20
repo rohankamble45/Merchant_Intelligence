@@ -24,7 +24,7 @@ This section records the approved MI-D010 choices and governs the P0 routes impl
 - List pagination: `limit=25`, `offset=0`, `limit<=100`; return `total` and `has_more`. Sort fields/directions are allowlisted and order ties by record UUID.
 - Money is represented as decimal strings in INR. Period dates are inclusive Asia/Kolkata local calendar dates converted by the shared backend resolver to a half-open UTC instant range. Expense dates are `YYYY-MM-DD` local dates. Responses preserve row provenance and expose data availability.
 - P0 route set: health, demo session, me, dashboard summary, transactions list/detail, expenses list/create/categories, expense breakdown and compare. Transaction detail exposes persisted fields only. Expense creation is manual merchant-entered data with category UUID, positive two-decimal amount, optional description, expense date, and required merchant-scoped `Idempotency-Key` (1–100 characters). Identical replay returns the created resource; changed payload under the same key returns 409.
-- The assistant endpoint remains deferred. P0 must not claim actual profit, operating surplus, or cash available.
+- Initial assistant route `POST /api/v1/assistant/ask` is implemented as a bounded first Q&A path. It requires the authenticated demo session, accepts only a question (maximum 2,000 characters), and returns a validated structured answer. Current backend orchestration handles recorded collection and expense summary questions; full allowlisted analytics tool dispatch and conversation persistence remain unimplemented. P0 must not claim actual profit, operating surplus, or cash available.
 
 ## 1. Purpose
 
